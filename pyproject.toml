@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-agent = ["psutil>=5.9"]
+agent = ["psutil>=7.2.2"]
 
 [project.scripts]
 labdash-agent = "labdash.agent:main"
