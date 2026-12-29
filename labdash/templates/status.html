@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status</title>
+<script>try{var t=localStorage.getItem("theme")||"auto";if(t==="auto")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root { --bg:#0b0f14; --card:#151d27; --line:#243042; --text:#e8eef5; --muted:#8b98a9; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
+  :root[data-theme="light"] { --bg:#f4f6f9; --card:#fff; --line:#dfe5ec; --text:#17202b; --muted:#5d6b7c; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; }
+  :root[data-theme="contrast"] { --bg:#000; --card:#0b0b0b; --line:#9a9a9a; --text:#fff; --muted:#dcdcdc; --ok:#4ade80; --warn:#fde047; --bad:#ff7b7b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:22px 16px 48px; background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; }
+  main { max-width:1100px; margin:0 auto; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .top a { color:var(--muted); font-size:13px; text-decoration:none; }
+  .banner { margin:14px 0 6px; padding:20px 22px; border-radius:16px; font-size:22px; font-weight:650; display:flex; align-items:center; gap:14px;
+            border:1px solid var(--line); background:var(--card); }
+  .banner.ok { border-color:var(--ok); } .banner.warn { border-color:var(--warn); } .banner.bad { border-color:var(--bad); }
+  .banner small { font-size:13px; font-weight:400; color:var(--muted); display:block; margin-top:3px; }
+  .dot { width:12px; height:12px; border-radius:50%; flex:none; background:var(--muted); display:inline-block; }
+  /* never colour alone: circle = ok, triangle = warning, diamond = problem */
+  .dot.ok { background:var(--ok); } .dot.off { background:var(--muted); opacity:.5; }
+  .dot.warn { background:var(--warn); border-radius:0; clip-path:polygon(50% 0,100% 100%,0 100%); height:11px; }
+  .dot.bad { background:var(--bad); border-radius:2px; transform:rotate(45deg); width:9px; height:9px; }
+  .strip { display:flex; gap:2px; height:12px; margin:8px 0 0 22px; } .strip i { flex:1; min-width:2px; border-radius:1px; background:var(--line); }
+  .strip i.g { background:var(--ok); } .strip i.y { background:var(--warn); } .strip i.r { background:var(--bad); }
+  .compact { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:26px; color:var(--muted); font-size:14px; } .compact span { display:inline-flex; gap:7px; align-items:center; }
+  body.wall { font-size:125%; } body.wall .banner { font-size:30px; padding:26px 28px; } body.wall .row { padding:16px 18px; }
+  #clock { font-size:20px; font-variant-numeric:tabular-nums; color:var(--muted); } body.wall #clock { font-size:44px; color:var(--text); }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:28px 0 10px; display:flex; gap:10px; align-items:center; }
+  h2 em { font-style:normal; text-transform:none; letter-spacing:0; font-size:12.5px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+  .row { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:10px;
+         color:inherit; text-decoration:none; min-width:0; }
+  .row.bad { border-color:var(--bad); } .row.warn { border-color:var(--warn); }
+  .row { flex-wrap:wrap; }
+  .row .n { font-weight:600; font-size:14.5px; overflow-wrap:anywhere; }
+  .row .d { margin-left:auto; color:var(--muted); font-size:12.5px; text-align:right; }
+  [hidden] { display:none !important; }
+  .row.bad .d { color:var(--bad); } .row.warn .d { color:var(--warn); }
+  .site { display:block; } .site .head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .site .why { margin:6px 0 0 22px; color:var(--muted); font-size:12.5px; line-height:1.5; }
+  .site .why b { color:var(--warn); font-weight:600; } .site .why b.bad { color:var(--bad); }
+  .empty { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1 style="margin:0;font-size:18px">Status</h1><span id="clock" aria-hidden="true"></span><span><a href="/">Dashboard</a> &nbsp; <a href="/status?wall=1" id="wall">Wall</a></span></div>
+  <div class="banner" id="banner"><span class="dot"></span><div>Loading...</div></div>
+  <div class="banner warn" id="maint" hidden></div>
+  <div id="sections"></div>
+</main>
+<script>
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+function ago(t) {
+  if (!t) return "never";
+  const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 2 ? "just now" : m < 120 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
+}
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+const worst = list => list.includes("bad") ? "bad" : list.includes("warn") ? "warn" : "ok";
+const WALL = new URLSearchParams(location.search).has("wall");
+if (WALL) document.body.classList.add("wall");
+function tick() {
+  const n = new Date();
+  document.getElementById("clock").textContent = n.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (WALL) document.body.style.filter = n.getHours() >= 22 || n.getHours() < 7 ? "brightness(.55)" : "";      // dim at night
+}
+tick(); setInterval(tick, 1000);
+function strip(u) {
+  if (!u || !u.days || !u.days.some(p => p != null)) return "";
+  return '<div class="strip" title="Last 30 days">' + u.days.map(p => '<i class="' + (p == null ? "" : p >= 99.5 ? "g" : p >= 95 ? "y" : "r") + '"></i>').join("") + '</div>';
+}
+
+const UP = {};
+const upText = id => UP[id] && UP[id].d30 != null ? UP[id].d30 + "% (30 d)" : "";
+function row(state, name, detail, link, id) {
+  const u = id ? upText(id) : "";
+  if (u) detail = detail + " · " + u;
+  const tag = link ? "a" : "div", href = link ? ' href="' + esc(link) + '" target="_blank" rel="noopener"' : "";
+  return '<' + tag + ' class="row ' + state + '"' + href + '><span class="dot ' + state + '"></span><span class="n">' + esc(name) +
+         '</span><span class="d">' + esc(detail) + '</span></' + tag + '>';
+}
+function section(title, rows, sum) {
+  const level = rows.some(r => /class="row (?:site )?bad/.test(r)) ? "bad" : rows.some(r => /class="row (?:site )?warn/.test(r)) ? "warn" : "ok";
+  const html = '<h2>' + esc(title) + (sum ? ' <em>' + esc(sum) + '</em>' : "") + '</h2>' +
+         (rows.length ? '<div class="grid">' + rows.join("") + '</div>' : '<div class="empty">Nothing to show.</div>');
+  return { title, level, html, count: rows.length };
+}
+
+function build(d, events) {
+  Object.assign(UP, d.uptime || {});
+  const states = [], out = [];
+  const until = ((d.alert_settings || {}).maintenance_until) || 0, mbox = document.getElementById("maint");
+  mbox.hidden = !until;
+  if (until) mbox.innerHTML = '<span class="dot warn"></span><div>Maintenance mode<small>Alerts are held back until ' + new Date(until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + '</small></div>';
+  const add = (s) => { states.push(s); return s; };
+
+  const sites = (d.sites || []).map(s => {
+    const st = add(worst(s.checks.map(c => c.level)));
+    const why = s.checks.filter(c => c.level !== "ok").map(c => '<b class="' + c.level + '">' + esc(c.name) + '</b> ' + esc(c.detail)).join(" &middot; ");
+    return '<div class="row site ' + (st === "ok" ? "" : st) + '"><div class="head"><span class="dot ' + st + '"></span><span class="n">' + esc(s.name) +
+           '</span><span class="d">' + esc((st === "ok" ? "all checks pass" : st === "bad" ? "problem" : "warning") + (upText("site:" + s.name) ? " · " + upText("site:" + s.name) : "")) + '</span></div>' +
+           (why ? '<div class="why">' + why + '</div>' : "") + strip(UP["site:" + s.name]) + '</div>';
+  });
+  out.push(section("Websites", sites));
+
+  const apps = [];
+  (d.apps || []).forEach(g => g.items.filter(i => i.ok !== null && i.ok !== undefined).forEach(i => {
+    const st = add(i.ok ? "ok" : "bad");
+    apps.push(row(st, i.name, i.ok ? (i.ms != null ? i.ms + " ms" : "up") : "down", i.link, i.id));
+  }));
+  const appsUp = apps.filter(r => r.includes('class="row ok"')).length;
+  out.push(section("Apps", apps, apps.length ? appsUp + " of " + apps.length + " up" : ""));
+
+  const dev = [];
+  (d.nodes || []).forEach(n => {
+    const mem = pct(n.mem_used, n.mem_total), st = add(!n.online ? "bad" : mem >= 90 ? "warn" : "ok");
+    const sw = n.swap_total ? pct(n.swap_used, n.swap_total) : 0, st2 = add(st === "ok" && sw >= 70 ? "warn" : st);
+    dev.push(row(st2, "Proxmox " + n.name, n.online ? "CPU " + Math.round(n.cpu) + "% · RAM " + mem + "%" + (n.swap_total ? " · swap " + sw + "%" : "") : "offline"));
+  });
+  (d.hosts || []).forEach(h => {
+    const st = add(h.online ? "ok" : "bad");
+    dev.push(row(st, h.name, h.online ? h.ms + " ms" : "offline", h.link, "host:" + h.id));
+  });
+  (d.services || []).forEach(s => { const st = add(s.ok ? "ok" : "bad"); dev.push(row(st, s.name, s.ok ? s.ms + " ms" : "offline", s.link)); });
+  out.push(section("Devices", dev));
+
+  const dueRem = (d.reminders || []).filter(r => r.due);
+  if (dueRem.length) out.push(section("Reminders", dueRem.map(r => row(add("warn"), r.text, "due " + r.date))));
+  const chk = [];
+  (d.app_updates || []).forEach(u => chk.push(row(add(!u.ok || u.behind ? "warn" : "ok"), u.name, u.ok ? (u.behind ? "update " + u.current + " → " + u.latest : u.current + " · current") : "version unknown")));
+  (d.dns || []).forEach(x => chk.push(row(add(x.ok ? "ok" : "bad"), "DNS " + x.name, x.ok ? x.ips[0] + " · " + x.ms + " ms" : x.error)));
+  if (d.quorum) chk.push(row(add(d.quorum.quorate ? "ok" : "bad"), "Cluster quorum", d.quorum.quorate ? d.quorum.online + "/" + d.quorum.nodes + " nodes" : "no quorum"));
+  if (chk.length) out.push(section("Updates and checks", chk));
+
+  const beats = (d.heartbeats || []).map(b => {
+    const st = add(b.state === "ok" ? "ok" : b.state === "waiting" ? "warn" : "bad");
+    return row(st, b.name, b.state === "ok" ? "reported " + ago(b.last) : b.state === "waiting" ? "waiting for first report" : b.state + " (" + ago(b.last) + ")");
+  });
+  if (beats.length) out.push(section("Scheduled jobs", beats));
+
+  const guests = d.guests || [], running = guests.filter(g => g.running).length;
+  const gl = guests.filter(g => !g.running).map(g => {
+    const st = g.expected_stopped ? "off" : add("bad");
+    return row(st, g.type + " " + g.id + " " + g.name, g.expected_stopped ? "off on purpose" : "stopped");
+  });
+  out.push(section("Containers and VMs", gl, guests.length ? running + " of " + guests.length + " running" : ""));
+
+  const certs = (d.certs || []).map(c => {
+    const st = add(c.days == null ? "bad" : c.days < 14 ? "warn" : "ok");
+    return row(st, c.name, c.days == null ? c.error : c.days + " days left");
+  });
+  if (certs.length) out.push(section("Certificates", certs));
+
+  const bad = states.filter(s => s === "bad").length, warn = states.filter(s => s === "warn").length;
+  const overall = d.error ? "bad" : bad ? "bad" : warn ? "warn" : "ok";
+  const text = d.error ? "Proxmox unreachable" : bad ? bad + " problem" + (bad > 1 ? "s" : "") : warn ? "Operational, " + warn + " warning" + (warn > 1 ? "s" : "") : "All systems operational";
+  document.getElementById("banner").className = "banner " + overall;
+  document.getElementById("banner").innerHTML = '<span class="dot ' + overall + '"></span><div>' + esc(text) +
+    '<small>Updated ' + new Date().toLocaleTimeString() + ' &middot; checks every 15 seconds</small></div>';
+  document.title = (overall === "ok" ? "OK" : overall === "warn" ? "Warning" : "Problem") + " - Status";
+  const inc = (events || []).filter(e => e.level === "bad" || e.level === "warn").slice(0, 8).map(e =>
+    '<div class="row"><span class="dot ' + e.level + '"></span><span class="n">' + esc(e.title) + '</span><span class="d">' + esc(new Date(e.t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })) + '</span></div>');
+  const incidents = { title: "Recent incidents", level: "ok", count: inc.length,
+    html: '<h2>Recent incidents</h2>' + (inc.length ? '<div class="grid">' + inc.join("") + '</div>' : '<div class="empty">No incidents in the last 30 days.</div>') };
+  if (WALL) {
+    // wall display: problems first and large, everything healthy folded into one line
+    const rank = { bad: 0, warn: 1, ok: 2 }, shown = out.filter(s => s.level !== "ok").sort((a, b) => rank[a.level] - rank[b.level]);
+    const calm = out.filter(s => s.level === "ok" && s.count);
+    document.getElementById("sections").innerHTML = shown.map(s => s.html).join("") +
+      (calm.length ? '<div class="compact">' + calm.map(s => '<span><span class="dot ok"></span>' + esc(s.title) + '</span>').join("") + '</div>' : "") + (inc.length ? incidents.html : "");
+  } else {
+    document.getElementById("sections").innerHTML = out.concat(incidents).map(s => s.html).join("");
+  }
+}
+
+async function load() {
+  try {
+    const [r, ev] = await Promise.all([fetch("/api/status", { cache: "no-store" }), fetch("/api/events", { cache: "no-store" })]);
+    if (r.status === 401 || r.status === 403) { location.reload(); return; }
+    build(await r.json(), ev.ok ? (await ev.json()).events : []);
+  } catch (e) {
+    document.getElementById("banner").className = "banner bad";
+    document.getElementById("banner").innerHTML = '<span class="dot bad"></span><div>Dashboard unreachable</div>';
+  }
+}
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

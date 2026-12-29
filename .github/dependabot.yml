@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    ignore:
+      # these releases need Python 3.10 or newer, Labdash still supports 3.9
+      - dependency-name: "requests"
+        versions: [">=2.33"]
+      - dependency-name: "setuptools"
+        versions: [">=82"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

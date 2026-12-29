@@ -1,0 +1,30 @@
+# Local configuration and secrets
+config.yaml
+*.env
+.env
+
+# Runtime data
+history.db
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+venv/
+.venv/
+
+# Editors
+.idea/
+.vscode/
+
+# Session key and UI-added apps
+.session_key
+apps_extra.json
+alert_settings.json
+schedules.json
+push_key.pem
+push_subs.json
+ui_config.yaml
+ui_config.yaml.bak

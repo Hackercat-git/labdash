@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "labdash"
+dynamic = ["version"]
+description = "A lightweight, self-hosted status dashboard for Proxmox VE homelabs."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = [
+    "flask>=3.0",
+    "requests>=2.31",
+    "pyyaml>=6.0",
+    "waitress>=3.0.2",
+]
+
+[project.optional-dependencies]
+agent = ["psutil>=5.9"]
+
+[project.scripts]
+labdash-agent = "labdash.agent:main"
+labdash = "labdash.app:main"
+labdash-setup = "labdash.setup:main"
+labdash-hashpw = "labdash.hashpw:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "labdash.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["labdash*"]
+
+[tool.setuptools.package-data]
+labdash = ["templates/*.html", "static/*"]

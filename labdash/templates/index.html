@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Homelab">
+<title>Labdash</title>
+<script>try{var t=localStorage.getItem("theme")||"auto";if(t==="auto")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;var a=localStorage.getItem("accent");if(a)document.documentElement.style.setProperty("--accent",a)}catch(e){}</script>
+<link rel="stylesheet" href="/static/labdash.css?v={{ version }}">
+</head>
+<body data-refresh="{{ refresh }}">
+<header>
+  <div class="brand">
+    <div class="logo">P</div>
+    <div><h1>Labdash</h1><div class="sub">Homelab overview</div></div>
+  </div>
+  <div class="right">
+    <span class="pill"><span class="dot" id="conn"></span><span id="connText">Connecting...</span></span>
+    <span class="pill" id="alertPill">Alerts: <b id="alertText">-</b></span>
+    <span class="pill opt" id="appsPill">Apps <b id="appsOn">-</b></span>
+    <span class="pill opt">Updated <b id="updated">-</b></span>
+    <button class="btn" id="findBtn" title="Search (Ctrl+K)" aria-label="Search (Ctrl+K)">Search</button>
+    <a class="btn" href="/status" title="Status board">Status</a>
+    <button class="btn" id="theme">Theme</button>
+    <div class="menuwrap">
+      <button class="btn" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="More actions" title="More">&#8943;</button>
+      <div class="menu2" id="moreMenu" role="menu" hidden>
+        <button class="btn" id="maintBtn" role="menuitem" title="Hold back all alerts while you work on the homelab">Maintenance mode</button>
+        <button class="btn" id="wallBtn" role="menuitem">Wall display</button>
+        <button class="btn" id="qrBtn" role="menuitem">Open on your phone</button>
+        <a class="btn" role="menuitem" href="/api/export.md" title="Inventory as Markdown">Export as Markdown</a>
+        <a class="btn" role="menuitem" href="/api/export.json" title="Inventory as JSON">Export as JSON</a>
+        <button class="btn" id="pushBtn" role="menuitem" style="display:none">Notify me</button>
+        <div class="sw" id="accents" role="group" aria-label="Accent colour">Accent
+          <button data-accent="#4c9aff" style="background:#4c9aff" aria-label="Blue"></button>
+          <button data-accent="#a78bfa" style="background:#a78bfa" aria-label="Violet"></button>
+          <button data-accent="#3fb950" style="background:#3fb950" aria-label="Green"></button>
+          <button data-accent="#f0883e" style="background:#f0883e" aria-label="Orange"></button>
+        </div>
+        <a class="btn" id="logout" role="menuitem" href="/logout" style="display:none">Sign out</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div id="err" class="err"></div>
+<div id="maint" class="mbar" style="display:none"></div>
+<div class="overlay" id="find"><div class="sheet"><input class="search" id="findq" aria-label="Search apps, containers and pages" placeholder="Apps, containers, pages..." autocomplete="off"><div id="hits"></div></div></div>
+<div class="overlay" id="qr"><div class="sheet qrbox"><img id="qrimg" alt="QR code"><div class="note" id="qrtext"></div></div></div>
+<dialog class="dlg" id="dlg"><form id="dlgForm" method="dialog"><h3 id="dlgTitle"></h3><div id="dlgBody"></div>
+<div class="dlgbtn"><button type="button" class="btn" id="dlgCancel">Cancel</button><button type="submit" value="ok" class="btn primary" id="dlgOk">OK</button></div></form></dialog>
+<div id="wall"><div class="clock" id="wclock"></div><div class="note" id="wdate" style="font-size:20px"></div><div class="big" id="wbig"></div><p><button class="btn" id="wallOff">Close</button></p></div>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Sections"><button class="tab" role="tab" aria-selected="false" aria-controls="pane-home" data-tab="home">Home</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-server" data-tab="server">Server</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-map" data-tab="map">Map</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-media" data-tab="media">Media</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-backups" data-tab="backups">Backups</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-control" data-tab="control">Control</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-alerts" data-tab="alerts">Alerts</button><button class="tab" role="tab" aria-selected="false" aria-controls="pane-outside" data-tab="outside">Outside</button></nav>
+<section class="pane" id="pane-home" role="tabpanel">
+<div class="health" id="health" aria-live="polite" style="display:none"></div>
+<div class="skel" id="skel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="toolbar2">
+  <input class="search" id="appq" aria-label="Search apps" placeholder="Search apps... (Enter opens the first)" autocomplete="off">
+  <button class="btn" id="editBtn">Edit</button>
+</div>
+<form class="addform" id="addForm">
+  <input id="aGroup" list="groupList" placeholder="Group" required><datalist id="groupList"></datalist>
+  <input id="aName" placeholder="Name" required>
+  <input id="aLink" placeholder="https://..." required style="flex:1 1 200px">
+  <input id="aIcon" placeholder="Icon (emoji)" style="width:110px">
+  <button class="btn" type="submit">Add</button>
+  <button class="btn" type="button" id="restoreBtn" title="Bring hidden apps back">Restore hidden</button>
+</form>
+<div id="appwrap" style="display:none"><div id="apps"></div></div>
+<div id="sincewrap" style="display:none"><h2>Since yesterday</h2><div class="rows" id="since"></div></div>
+<div id="widgetwrap" style="display:none"><h2>Live</h2><div id="widgets" class="wgrid"></div><div class="chips" id="whidden"></div></div>
+
+</section>
+<section class="pane" id="pane-map" role="tabpanel">
+<h2>What runs where</h2>
+<h2>Does a new guest fit?</h2>
+<form class="addform on" onsubmit="return false"><label class="note">RAM (GB) <input type="number" id="capRam" value="4" min="0.25" step="0.25" style="width:90px"></label>
+<label class="note">Storage (GB) <input type="number" id="capDisk" value="8" min="1" step="1" style="width:90px"></label><button class="btn" id="capGo" type="button">Check</button></form>
+<div id="capOut"></div>
+<h2>All machines</h2>
+<input class="search" style="width:100%" id="mapq" aria-label="Filter the map" placeholder="Filter: name, IP, domain, port, id...">
+<div id="atlas"></div>
+<div id="atlasLoose"></div>
+</section>
+<section class="pane" id="pane-server" role="tabpanel">
+<h2>Proxmox</h2>
+<div class="tiles" id="tiles"></div>
+
+<div id="bmwrap" style="display:none"><h2>Bookmarks</h2><div class="bm" id="bm"></div></div>
+
+<div id="ramadvwrap" style="display:none"><h2>RAM advice</h2><div class="rows" id="ramadv"></div></div>
+
+<div id="reswrap" style="display:none"><h2>Storage and memory</h2><div class="reslist" id="res"></div></div>
+
+<div id="storwrap" style="display:none"><h2>Storages</h2><div class="rows" id="stor"></div></div>
+<div id="netwrap" style="display:none"><h2>Network and containers</h2><div class="rows" id="net"></div></div>
+<div id="socwrap" style="display:none"><h2>Security (SOC)</h2><div class="rows" id="soc"></div></div>
+<div id="usagewrap" style="display:none"><h2>Usage</h2><div class="rows" id="usage"></div></div>
+<div id="opswrap" style="display:none"><h2>Back-ups and operations</h2><div class="rows" id="ops"></div></div>
+<div id="hwwrap" style="display:none"><h2>Hardware health</h2><div class="rows" id="hw"></div></div>
+<div id="smartwrap" style="display:none"><h2>Physical disks</h2><div class="rows" id="smart"></div></div>
+<div id="netwrap" style="display:none"><h2>Network traffic (busiest)</h2><div class="rows" id="net"></div></div>
+<div id="updwrap" style="display:none"><h2>Pending updates</h2><div class="rows" id="upd"></div></div>
+<div id="failwrap" style="display:none"><h2>Failed services in containers</h2><div class="rows" id="fail"></div></div>
+<div id="speedwrap" style="display:none"><h2>Internet speed</h2><div class="rows" id="speed"></div></div>
+
+<h2>Nodes</h2>
+<div id="nodes" class="grid"></div>
+
+<div id="hostwrap" style="display:none"><h2>Other machines</h2><div id="hosts" class="grid"></div></div>
+
+<h2>Services</h2>
+<div id="services" class="grid"></div>
+
+<div id="certwrap" style="display:none"><h2>Certificates</h2><div id="certs" class="grid"></div></div>
+<div id="sitewrap"><h2>Websites <button class="btn" id="addSite" style="font-size:12px;padding:2px 10px">Add site</button></h2><div id="sites" class="grid"></div></div>
+<div id="remwrap"><h2>Reminders <button class="btn" id="addRem" style="font-size:12px;padding:2px 10px">Add reminder</button></h2><div id="rems" class="grid"></div></div>
+<div id="chkwrap" style="display:none"><h2>Updates and checks</h2><div id="chk" class="grid"></div></div>
+<div id="beatwrap" style="display:none"><h2>Scheduled jobs</h2><div id="beats" class="grid"></div></div>
+
+<h2>Virtual machines and containers</h2>
+<div class="toolbar">
+  <input class="search" id="q" aria-label="Filter guests" placeholder="Search by name, ID, IP, port, tag or node..." autocomplete="off">
+  <select id="tagSel" aria-label="Filter by tag"><option value="">All tags</option></select>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="tablewrap">
+  <table>
+    <thead><tr>
+      <th data-k="running"></th><th data-k="id">ID</th><th data-k="name">Name</th><th data-k="type">Type</th>
+      <th data-k="ip">IP</th><th data-k="node">Node</th><th data-k="ports">Ports and links</th>
+      <th data-k="cpu">CPU</th><th data-k="ram">RAM</th><th data-k="backupAge">Backup</th><th data-k="uptime">Uptime</th>
+    </tr></thead>
+    <tbody id="guests"></tbody>
+  </table>
+</div>
+<footer>Click a row for details. Read-only unless actions are enabled.</footer>
+</section>
+<section class="pane" id="pane-media" role="tabpanel">
+<div id="mnotewrap" style="display:none"><div class="rows" id="mnote"></div></div>
+<div id="playwrap" style="display:none"><h2>Now watching</h2><div class="rows" id="play"></div></div>
+<div id="reqwrap" style="display:none"><h2>Requests waiting for approval</h2><div class="rows" id="req"></div></div>
+<div id="newwrap" style="display:none"><h2>Recently added</h2><div class="posters" id="new"></div></div>
+<div id="upwrap" style="display:none"><h2>Coming up (14 days)</h2><div class="rows" id="up"></div></div>
+<div id="unwwrap" style="display:none"><h2 id="unwtitle">Long unwatched</h2><div class="rows" id="unw"></div></div>
+<div id="dupwrap" style="display:none"><h2>Duplicate films</h2><div class="rows" id="dup"></div></div>
+<div id="subswrap" style="display:none"><h2 id="substitle">Missing subtitles</h2><div class="rows" id="subs"></div></div>
+</section>
+<section class="pane" id="pane-outside" role="tabpanel">
+<div id="onotewrap" style="display:none"><div class="rows" id="onote"></div></div>
+<div id="owarnwrap" style="display:none"><h2>Weather warnings</h2><div class="rows" id="owarn"></div></div>
+<div id="oagwrap" style="display:none"><h2>Agenda</h2><div class="rows" id="oag"></div></div>
+<div id="owxwrap" style="display:none"><h2>Weather</h2><div class="rows" id="owx"></div></div>
+<div id="oskywrap" style="display:none"><h2>Sun, moon and calendar</h2><div class="rows" id="osky"></div></div>
+<div id="ostwrap" style="display:none"><h2>Service status</h2><div class="rows" id="ost"></div></div>
+<div id="oincwrap" style="display:none"><h2>Emergency calls nearby</h2><div class="rows" id="oinc"></div></div>
+<div id="onewswrap" style="display:none"><h2>News</h2><div class="rows" id="onews"></div></div>
+<div id="osecwrap" style="display:none"><h2>Security news</h2><div class="rows" id="osec"></div></div>
+</section>
+<section class="pane" id="pane-backups" role="tabpanel">
+<div id="advwrap" style="display:none"><h2>Advice</h2><div class="rows" id="adv"></div></div>
+<div id="jobswrap" style="display:none"><h2>Backup jobs</h2><div class="rows" id="jobs"></div></div>
+<div id="bgwrap" style="display:none"><h2>Per guest</h2><div class="rows" id="bg"></div></div>
+<div id="runwrap" style="display:none"><h2>Recent backup runs</h2><div class="rows" id="run"></div></div>
+<div id="bigwrap" style="display:none"><h2>Largest archives</h2><div class="rows" id="big"></div></div>
+<div id="copywrap" style="display:none"><h2>File copies</h2><div class="rows" id="copy"></div></div>
+<div id="testwrap" style="display:none"><h2>Restore test</h2><div class="rows" id="test"></div></div>
+</section>
+<section class="pane" id="pane-control" role="tabpanel">
+<div id="cnotewrap" style="display:none"><div class="rows" id="cnote"></div></div>
+<div id="cfgwrap" style="display:none"><h2>Configuration</h2><div class="note">Edit config.yaml here. Secrets show as hidden and keep their value. A change is checked (and the whole app is built once in memory) before anything is written; the old file is kept and can be restored.</div>
+<div class="acts" style="margin:8px 0"><button class="btn" id="cfgOpen">Edit configuration...</button> <button class="btn" id="cfgBack" style="display:none">Restore previous</button></div>
+<div id="cfged" style="display:none"><textarea id="cfgText" spellcheck="false" style="width:100%;height:340px;box-sizing:border-box;font:13px/1.4 ui-monospace,Consolas,monospace;background:var(--card,#111820);color:inherit;border:1px solid var(--line,#243042);border-radius:10px;padding:10px"></textarea>
+<div class="acts" style="margin:8px 0"><button class="btn" id="cfgCheck">Check</button> <button class="btn" id="cfgSave">Save and restart</button> <button class="btn" id="cfgClose">Close</button></div><pre id="cfgOut" style="white-space:pre-wrap;font-size:12px"></pre></div></div>
+<div id="mwinwrap" style="display:none"><h2>Maintenance window</h2><div class="note">Holds back alerts and restarts the containers you choose one after another, waiting for each to come back before the next. Stops at the first one that does not.</div>
+<div class="acts" style="margin:8px 0"><button class="btn" id="mwinStart">Start a maintenance window...</button></div><div id="mwin"></div></div>
+<div id="cgwrap" style="display:none"><h2>Containers</h2><div class="rows" id="cg"></div></div>
+<div id="svwrap" style="display:none"><h2 id="svtitle">Services</h2><div class="rows" id="sv"></div></div>
+<div id="outwrap" style="display:none"><h2 id="outtitle">Output</h2><pre class="out" id="out"></pre></div>
+<div id="wkwrap" style="display:none"><h2>Wake on LAN</h2><div class="rows" id="wk"></div></div>
+<div id="schwrap" style="display:none"><h2>Planned reboots</h2><div class="rows" id="sch"></div>
+<form class="rows" id="schform"><div class="r"><span><select name="guest"></select> <select name="day"><option value="-1">Every day</option><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select> <input type="time" name="time" value="04:30" required></span><button class="btn">Add</button></div></form></div>
+<div id="logwrap" style="display:none"><h2>Action log</h2><div class="rows" id="log"></div></div>
+<h2>Maintenance</h2><div class="rows" id="maint"></div>
+<div id="cfgwrap" style="display:none"><h2>Settings</h2>
+<div class="rows"><div class="r note">Apps, links, services, family, media and alert thresholds. Logins and tokens stay in the config file on the server. Saving restarts Labdash.</div></div>
+<textarea id="cfgtext" aria-label="Configuration" spellcheck="false"></textarea>
+<div class="acts"><button class="btn" data-cfg="save">Save and restart</button><button class="btn" data-cfg="reset">Back to the config file</button><a class="btn" href="/api/config/backup">Download backup</a><label class="btn">Restore backup<input type="file" id="cfgfile" accept="application/json,.json" hidden></label></div></div>
+</section>
+<section class="pane" id="pane-alerts" role="tabpanel">
+<h2>Settings</h2>
+<form class="addform on" id="setForm">
+  <label class="note">Quiet from <input type="time" id="sQs"></label><label class="note">until <input type="time" id="sQe"></label>
+  <label class="note">Morning summary <input type="time" id="sSum"></label>
+  <label class="note"><input type="checkbox" id="sBundle"> Bundle more than 3 alerts</label>
+  <button class="btn" type="submit">Save</button>
+</form>
+<div class="note" style="margin:6px 0 0">Empty time = off. Node and Proxmox outages are always sent.</div>
+<div id="mutewrap" style="display:none"><h2>Muted</h2><div id="mutes"></div></div>
+<div id="secwrap" style="display:none"><h2>Security</h2>
+<div class="note" id="secnote"></div><div id="secfind"></div><div id="secapps"></div>
+<div id="webrows"></div>
+<div id="secupdwrap" style="display:none"><h2>Security updates waiting</h2><div id="secupd"></div></div>
+<div id="secnoteswrap" style="display:none"><h2>What the updates change</h2><div id="secnotes"></div></div>
+<div id="seccertwrap" style="display:none"><h2>Certificates for your domains</h2><div id="seccerts"></div></div></div>
+<div id="loginwrap" style="display:none"><h2>Sign-ins</h2>
+<div class="note">The last sign-in attempts to this dashboard. A new address is reported as an alert. "Sign out everywhere" ends every browser session, this one included.</div>
+<div class="acts" style="margin:8px 0"><button class="btn" id="revokeBtn">Sign out everywhere</button></div><div id="logins"></div></div>
+<h2>Timeline (30 days)</h2>
+<div class="chips" id="tlchips" role="group" aria-label="Filter the timeline"><button class="chip on" data-tl="all">Everything</button><button class="chip" data-tl="alert">Alerts</button><button class="chip" data-tl="change">Changes</button></div>
+<div id="events"></div>
+</section>
+<div id="menu"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="/static/labdash.js?v={{ version }}"></script>
+</body>
+</html>

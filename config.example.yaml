@@ -1,0 +1,223 @@
+# Copy this file to config.yaml and fill it in. config.yaml is ignored by git.
+# Alternatively, run `labdash-setup` to generate a configuration interactively.
+proxmox:
+  host: "pve.example.lan"          # host name or IP address, without https://
+  port: 8006
+  token_id: "labdash@pve!dash"     # user@realm!tokenname (read-only: PVEAuditor role)
+  token_secret: "REPLACE-WITH-THE-TOKEN-SECRET"
+  verify_ssl: false                # set to true if Proxmox has a valid certificate
+  # Safer than verify_ssl: false for a self-signed certificate: only accept this exact certificate.
+  # Get the fingerprint with:
+  #   openssl s_client -connect pve.example.lan:8006 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+  # pin_sha256: "AA:BB:CC:...:ZZ"
+  timeout: 5
+
+listen:
+  host: "127.0.0.1"                # use "0.0.0.0" only together with the auth section below
+  port: 8080
+
+# Login (required when listening on the network). Create a hash with: labdash-hashpw
+# auth:
+#   username: "admin"
+#   password_hash: "scrypt:..."
+
+# Other machines (Windows, macOS, Linux outside Proxmox). Each one runs the Labdash agent (see README).
+# Use `token` or, better, `token_env` (name of an environment variable that holds the secret).
+# hosts:
+#   - {name: "Alex PC", url: "http://10.0.0.60:9100", token_env: "AGENT_TOKEN_PC", note: "Windows desktop"}
+#   - {name: "MacBook", url: "http://10.0.0.61:9100", token_env: "AGENT_TOKEN_MAC"}
+#   - name: "Big server"            # optional per-host alert thresholds override the global `alerts` section
+#     url: "http://10.0.0.62:9100"
+#     token_env: "AGENT_TOKEN_BIG"
+#     alerts: {ram_percent: 95, disk_percent: 95}
+
+# Services: use `url` (HTTP) or `tcp` ("host:port"). `link` sets where the card links to.
+services:
+  - name: "Example web server"
+    url: "http://10.0.0.10"
+  - name: "Example SSH"
+    tcp: "10.0.0.10:22"
+  - name: "Example with a public domain"
+    url: "http://10.0.0.20:3000"
+    link: "https://grafana.example.com"
+
+# Bookmarks shown at the top of the page (http/https only)
+links:
+  - {label: "Proxmox", url: "https://pve.example.lan:8006"}
+
+# Ports probed every minute on running VMs and containers (empty list = disabled)
+scan_ports: [22, 80, 443, 3000, 8000, 8080]
+
+# Per VM/container ID: ip, note, ports (label/scheme/url) and urls
+guests:
+  100:
+    note: "Example"
+    ports:
+      - {port: 8443, scheme: https, label: "Admin"}
+    urls:
+      - {label: "app.example.com", url: "https://app.example.com"}
+
+# Extra information per node
+nodes:
+  pve:
+    tailscale: "100.x.y.z"
+    note: "Main server"
+
+# Certificates to monitor for expiry
+# cert_checks:
+#   - {name: "My site", host: "example.com", port: 443}
+
+# Discord notifications via a bot. Provide the token through the DISCORD_BOT_TOKEN environment variable.
+discord:
+  enabled: false
+  guild_id: "YOUR-SERVER-ID"
+  channel_id: "YOUR-CHANNEL-ID"
+  # mention_user_id: "YOUR-USER-ID"   # optional: ping this user on critical alerts
+  notify_start: true
+
+alerts:
+  ram_percent: 90
+  log_errors_per_hour: 100            # error lines per hour; a guest must also be 5x its own norm
+  ssh_failed_per_hour: 20
+  disk_percent: 90
+  backup_max_age_hours: 48
+  cert_warn_days: 14
+  cooldown_minutes: 360
+  ignore_guests: []                   # guest IDs that should not trigger stop/start alerts
+  backup_ignore: []                   # guest IDs excluded from the backup age check
+  expected_stopped: []                # guests that are off on purpose: no stop alert, shown as "off on purpose"
+
+# Power actions (start, shutdown, reboot). Disabled by default; requires auth and a separate write token.
+# actions:
+#   enabled: true
+#   token_id: "labdash@pve!actions"
+#   token_secret: "..."
+#   allowed: ["start", "shutdown", "reboot"]
+#   protected_guests: [107]
+
+history:
+  retention_days: 7
+poll_seconds: 30
+refresh_seconds: 15
+
+# Telegram notifications via a bot. Token from BotFather, chat_id from getUpdates.
+telegram:
+  enabled: false
+  bot_token: "YOUR-BOT-TOKEN"
+  chat_id: "YOUR-CHAT-ID"
+
+# App launcher (the home page): groups of apps with a link and an optional health check (`check` = URL, or `tcp`).
+# apps:
+#   - group: "Media"
+#     items:
+#       - {name: "Jellyfin", link: "https://jellyfin.example.lan", check: "http://10.0.0.10:8096", desc: "Films", icon: "🎬"}
+
+# Live statistics (types: jellyfin, seerr, sonarr, radarr, lidarr). Keys come from environment variables
+# (labdash.env), never from this file.
+# widgets:
+#   - {name: "Jellyfin", type: jellyfin, url: "http://10.0.0.10:8096", link: "https://jellyfin.example.lan", key_env: "JELLYFIN_KEY"}
+# widget_seconds: 60
+
+# --- v1.3 ---
+# apps_store: apps_extra.json        # apps added, hidden or starred in the web UI
+# npm_hosts_file: /var/lib/labdash/npm_hosts.json   # export of proxy hosts, shown in the "From proxy" group
+# Per app item: guest: 102           # Proxmox guest id: backup badge and, with actions enabled, a start/restart menu
+# Extra widget types: transmission (user + key_env password), pihole (key_env = web password)
+# Widgets whose key_env variable is empty stay hidden.
+
+# --- v1.5 ---
+# alert_settings_file: alert_settings.json   # quiet hours, summary time and mutes set in the web UI
+# alerts: {disk_forecast_days: 14}
+# telegram: {buttons: false}                 # true = start/restart buttons in alerts (needs actions)
+
+# --- v1.6 ---
+# facts_file: /var/lib/labdash/host_facts.json   # written by install/pve-host-facts.sh on the Proxmox host
+# speedtest: {enabled: false, interval_hours: 12, download_mb: 25, upload_mb: 10}   # uses speed.cloudflare.com
+# alerts: {temp_celsius: 85, disk_life_percent: 20}
+
+# --- v1.7 ---
+# backup_now: {enabled: false, storage: "backup-storage"}   # uses the action token
+# alerts: {restore_test_days: 30}                            # 0 = no reminder
+
+# --- v1.8 ---
+# host_helper: {enabled: false, host: "10.0.0.10", key: /var/lib/labdash/helper_key, known_hosts: /var/lib/labdash/known_hosts}
+# wake: [{name: "backup-server", mac: "aa:bb:cc:dd:ee:ff", broadcast: "10.0.0.255"}]
+# schedules_file: schedules.json
+
+# --- v1.9 ---
+# media: {unwatched_days: 90, subtitle_languages: [nl, en]}
+
+# --- v1.10 ---
+# app_icons: true
+# family: {apps: [Jellyfin, Seerr]}                 # or {groups: [Media]}
+# auth: {guest: {username: family, password_hash: "..."}}   # add under the existing auth section
+# push: {enabled: false, subject: "mailto:you@example.com"}
+
+# --- v1.11 ---
+# auth:                                   # add under the existing auth section
+#   totp_secret: "BASE32SECRET"
+#   trusted_proxies: ["10.0.0.2"]
+#   tailscale_users: ["you@example.com"]
+# update: {check: true, repo: "owner/Labdash"}
+# ui_config_file: ui_config.yaml
+
+# --- v1.12 ---
+# tls: on a service or widget. Omit = not verified; true = system store; "/path/ca.pem" = that CA; "AA:BB:..." = pin one certificate.
+#   services:
+#     - {name: "Vaultwarden", url: "https://10.0.0.96:8000/alive", tls: "AA:BB:CC:...:ZZ"}
+
+
+# --- v2.1 ---
+# Website checks (public sites): up, certificate, sitemap, robots.txt, expected text, indexing, mail DNS.
+# site_check_seconds: 600
+# site_checks:
+#   - {name: "example.com", url: "https://example.com", expect_text: "Example", min_urls: 1, indexable: true, dns: true}
+# dns: true asks Cloudflare DNS-over-HTTPS for MX and SPF (the domain name leaves the network).
+# indexable: false = the site should stay out of search engines (noindex or a robots.txt that blocks everything).
+# Alerts: a failing check twice in a row, recovery, and (once per cooldown) warnings such as a certificate expiring.
+
+# --- v2.10
+# alerts: {escalate_minutes: 30, escalate_repeat_minutes: 120, escalate_max: 3}   # repeat alerts that stay open
+# weekly_report: {enabled: true, day: monday, time: "08:00"}
+# dependencies:                      # while the root guest is stopped, hold back these alerts (names of apps/services, "*" = all)
+#   - {root: 112, dependents: ["*"]}
+# backups: {offsite_storages: [backupnode-backup]}   # storages that count as a copy outside this node
+# --- v2.12 widgets
+# widgets:
+#   - {name: Immich, type: immich, url: "http://10.0.0.164:2283", key_env: IMMICH_API_KEY}
+#   - {name: Home Assistant, type: homeassistant, url: "http://10.0.0.111:8123", key_env: HA_TOKEN}
+#   - {name: GitHub, type: github, url: "https://api.github.com", user: "owner/repo-a, owner/repo-b", key_env: GITHUB_TOKEN}
+#   - {name: Minecraft, type: minecraft, url: "http://10.0.0.50:25565"}
+
+# Security feed (v2.15): known CVEs for the installed versions + new certificates for your domains.
+# cpe = "vendor:product" from https://nvd.nist.gov/products/cpe/search ; the version comes from update_checks (same name) or version:
+security:
+  enabled: false
+  min_severity: high          # low | medium | high | critical (exploited CVEs are always reported)
+  interval_hours: 12
+  watch:
+    - {name: Jellyfin, cpe: "jellyfin:jellyfin"}
+    - {name: Vaultwarden, cpe: "dani-garcia:vaultwarden"}
+    - {name: Nginx Proxy Manager, cpe: "jc21:nginx_proxy_manager"}
+  ignore: []                  # CVE ids you accepted
+  domains: [example.com]      # Certificate Transparency watch
+  cert_ignore: []             # skip names containing one of these
+
+# Domains, mail DNS and public address (v2.20)
+domain_watch:
+  enabled: false
+  interval_hours: 12
+  domains: [example.com]
+  mail: true                    # SPF / DMARC / MX
+  dkim_selectors: []            # for example [google, selector1]
+  public_ip: true               # public IP + Shodan InternetDB
+
+# Monthly report, log-error thresholds and automatic restart (v2.21)
+monthly_report: {enabled: false, day: 1, time: "08:00"}
+autoheal:                       # opt-in; dry_run only says what it would do
+  enabled: false
+  dry_run: true
+  after_failures: 3             # failed checks in a row (about 90 s)
+  max_per_hour: 2
+  apps: []                      # empty = every app with a guest; protected guests are never restarted
+
